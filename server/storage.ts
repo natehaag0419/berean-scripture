@@ -1,37 +1,64 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type Conversation, type Message } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getConversation(id: string): Promise<Conversation | undefined>;
+  getAllConversations(): Promise<Conversation[]>;
+  createConversation(title: string): Promise<Conversation>;
+  addMessage(conversationId: string, role: "user" | "assistant", content: string): Promise<Message>;
+  deleteConversation(id: string): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private conversations: Map<string, Conversation>;
 
   constructor() {
-    this.users = new Map();
+    this.conversations = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getConversation(id: string): Promise<Conversation | undefined> {
+    return this.conversations.get(id);
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  async getAllConversations(): Promise<Conversation[]> {
+    return Array.from(this.conversations.values()).sort(
+      (a, b) => b.createdAt - a.createdAt
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createConversation(title: string): Promise<Conversation> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const conversation: Conversation = {
+      id,
+      title,
+      messages: [],
+      createdAt: Date.now(),
+    };
+    this.conversations.set(id, conversation);
+    return conversation;
+  }
+
+  async addMessage(
+    conversationId: string,
+    role: "user" | "assistant",
+    content: string
+  ): Promise<Message> {
+    const conversation = this.conversations.get(conversationId);
+    if (!conversation) {
+      throw new Error("Conversation not found");
+    }
+    const message: Message = {
+      id: randomUUID(),
+      role,
+      content,
+      timestamp: Date.now(),
+    };
+    conversation.messages.push(message);
+    return message;
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    this.conversations.delete(id);
   }
 }
 
